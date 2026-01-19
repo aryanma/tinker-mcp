@@ -12,10 +12,22 @@ API Documentation: https://tinker-docs.thinkingmachines.ai/
 from __future__ import annotations
 
 import os
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
-import tinker as tinker_sdk
-from tinker import ServiceClient, SamplingClient as TinkerSamplingClient
+# Lazy import tinker SDK to avoid blocking at module load
+tinker_sdk = None
+ServiceClient = None
+
+
+def _ensure_tinker_imported():
+    """Lazily import tinker SDK."""
+    global tinker_sdk, ServiceClient
+    if tinker_sdk is None:
+        import tinker as _tinker_sdk
+        from tinker import ServiceClient as _ServiceClient
+        tinker_sdk = _tinker_sdk
+        ServiceClient = _ServiceClient
+
 
 try:
     from .tinker_types import (
@@ -94,6 +106,8 @@ class TinkerClient:
         Args:
             api_key: Tinker API key. Defaults to TINKER_API_KEY env var.
         """
+        _ensure_tinker_imported()
+
         self.api_key = api_key or os.getenv("TINKER_API_KEY")
         if not self.api_key:
             raise ValueError("TINKER_API_KEY environment variable not set")
@@ -101,12 +115,12 @@ class TinkerClient:
         # Set env var for SDK
         os.environ["TINKER_API_KEY"] = self.api_key
 
-        self._service_client: ServiceClient | None = None
+        self._service_client = None  # ServiceClient instance
         self._training_clients: dict[str, Any] = {}
         self._sampling_clients: dict[str, Any] = {}
 
     @property
-    def service_client(self) -> ServiceClient:
+    def service_client(self):
         """Get or create service client."""
         if self._service_client is None:
             self._service_client = ServiceClient()
